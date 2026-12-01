@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:*; media-src http://127.0.0.1:* blob:; connect-src http://127.0.0.1:*">
+<title>CMP</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="titlebar">
+    <span class="tb-name">&gt;_ <span id="tb-title">cmp</span> <span class="muted">// coy's music player</span></span>
+    <span class="tb-btns">
+      <button id="win-min" title="Minimize">[ _ ]</button>
+      <button id="win-max" title="Maximize">[ &#9633; ]</button>
+      <button id="win-close" class="danger" title="Close (quits CMP completely)">[ x ]</button>
+    </span>
+  </header>
+
+  <section class="frame top">
+    <div class="disc-wrap"><canvas id="disc"></canvas></div>
+    <div class="divider"><i></i><i></i></div>
+    <div class="right">
+      <div class="meta">
+        <div><span class="k">Name</span><span class="c">:</span><span id="m-name" class="v">nothing playing</span></div>
+        <div><span class="k">Artist</span><span class="c">:</span><span id="m-artist" class="v">-</span></div>
+        <div><span class="k">type</span><span class="c">:</span><span id="m-type" class="v">-</span></div>
+      </div>
+
+      <div class="views">
+        <div class="view active" id="view-home">
+          <h1 id="big-title" class="glow">CMP</h1>
+          <div id="big-sub" class="sub">COY'S MUSIC PLAYER</div>
+          <canvas id="home-viz"></canvas>
+        </div>
+
+        <div class="view" id="view-lyrics">
+          <div class="view-head">// LYRICS <span id="lyr-src" class="muted"></span></div>
+          <div id="lyrics" class="scroll lyrics"><div class="muted">play something to load lyrics.</div></div>
+        </div>
+
+        <div class="view" id="view-viz">
+          <div class="view-head">// VISUALIZERS <span class="muted">click a style · palette below</span></div>
+          <div class="cv grow"><canvas id="viz-big"></canvas></div>
+          <div id="viz-styles" class="chips"></div>
+          <div class="row"><span class="muted">palette</span><div id="viz-palettes" class="chips small"></div></div>
+        </div>
+
+        <div class="view" id="view-vinyl">
+          <div class="view-head">// VINYL <span class="muted" id="vy-state"></span></div>
+          <div class="scroll form" id="vinyl-form"></div>
+        </div>
+
+        <div class="view" id="view-search">
+          <div class="view-head">// ONLINE STREAMING <span id="search-status" class="muted">type in SEARCH ONLINE below and press enter</span>
+            <span class="filters"><button data-filter="song" class="chip on">songs</button><button data-filter="video" class="chip">videos</button></span>
+          </div>
+          <div id="results" class="scroll list"></div>
+        </div>
+
+        <div class="view" id="view-queue">
+          <div class="view-head">// QUEUE <span class="muted" id="queue-count"></span>
+            <span class="filters"><button id="q-shuffle" class="chip">shuffle</button><button id="q-repeat" class="chip">repeat: off</button><button id="q-auto" class="chip">autoplay</button><button id="q-save" class="chip" title="save the whole queue as a playlist">save as playlist</button><button id="q-clear" class="chip">clear</button></span>
+          </div>
+          <div id="queue" class="scroll list"></div>
+        </div>
+
+        <div class="view" id="view-playlists">
+          <div class="view-head" id="pl-head"></div>
+          <div id="pl-body" class="scroll list"></div>
+        </div>
+
+        <div class="view" id="view-overlay">
+          <div class="view-head">// ON-SCREEN BAR <span class="muted">click-through while locked · Ctrl+Alt+O show/hide · Ctrl+Alt+E unlock</span></div>
+          <div class="scroll form" id="overlay-form"></div>
+        </div>
+
+        <div class="view" id="view-settings">
+          <div class="view-head">// SETTINGS <span class="muted">colors &amp; look</span></div>
+          <div class="scroll form" id="settings-form"></div>
+        </div>
+      </div>
+
+      <nav class="tabs">
+        <button data-view="lyrics">LYRICS</button>
+        <button data-view="viz">VISUALIZERS</button>
+        <button data-view="vinyl">VINYL</button>
+        <button data-view="search">ONLINE STREAMING</button>
+        <button data-view="queue">QUEUE</button>
+        <button data-view="playlists">PLAYLISTS</button>
+        <button data-view="overlay">OVERLAY</button>
+        <button data-view="settings">SETTINGS</button>
+      </nav>
+    </div>
+  </section>
+
+  <section class="bottom">
+    <fieldset class="frame progress">
+      <legend>PROGRESS BAR</legend>
+      <div class="cv"><canvas id="wave"></canvas></div>
+      <div class="time">[ <span id="t-cur">00:00</span> ]-[ <span id="t-dur">00:00</span> ]</div>
+    </fieldset>
+    <div class="controls">
+      <div class="btnrow">
+        <button id="b-prev" class="box">&lt;&lt;&lt;</button>
+        <button id="b-play" class="box">PLAY</button>
+        <button id="b-next" class="box">&gt;&gt;&gt;</button>
+      </div>
+      <div class="volume" id="volume" title="click / drag / scroll">VOLUME BAR [<span id="vol-bar"></span>] <span id="vol-pct">70%</span></div>
+    </div>
+  </section>
+
+  <fieldset class="frame searchbox">
+    <legend>SEARCH ONLINE</legend>
+    <input id="search" autocomplete="off" spellcheck="false" placeholder="search youtube music...  (enter to search)">
+    <div id="suggest" class="suggest"></div>
+  </fieldset>
+
+  <div id="toast"></div>
+  <div id="setup" class="modal">
+    <div class="frame box-modal">
+      <div class="view-head">// STREAM ENGINE NEEDED</div>
+      <p>YouTube now blocks simple stream requests, so CMP uses <b>yt-dlp</b> (free, open-source) to fetch audio.
+         Search, lyrics and everything else already work — playback just needs this one tool.</p>
+      <p class="muted">Install it once by running this in PowerShell, then press RE-CHECK:</p>
+      <pre id="setup-cmd">winget install yt-dlp.yt-dlp</pre>
+      <p class="muted">Alternatives: <code>py -m pip install -U yt-dlp</code>, or put <code>yt-dlp.exe</code> in CMP's <code>bin</code> folder.
+         Nothing else is needed: CMP gives yt-dlp what it needs to get past YouTube's checks.</p>
+      <div class="row"><button class="box" id="setup-copy">COPY COMMAND</button><button class="box" id="setup-recheck">RE-CHECK</button><button class="box" id="setup-close">CLOSE</button><span id="setup-status" class="muted"></span></div>
+    </div>
+  </div>
+  <div class="crt"></div>
+</div>
+<div id="pl-pop" class="pl-pop"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

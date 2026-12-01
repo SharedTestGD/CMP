@@ -1,0 +1,8 @@
+node_modules/
+release/
+dist/
+bin/
+.claude/
+_vt/
+*.log
+*.zip
