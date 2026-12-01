@@ -2,9 +2,15 @@
 
 A desktop music player in the style of a glowing CRT terminal. It plays anything on YouTube Music, and has an optional always-on-top on-screen bar with a spinning dot-matrix vinyl and a visualizer.
 
+## ⬇ [Download CMP for Windows](https://github.com/SharedTestGD/CMP/releases/latest/download/CMP-windows-x64.zip)
+
+Unzip it and run **`CMP.exe`**. That's the app.
+
+> **Don't use the green "Code" button or the "Source code" downloads.** Those are the program's source code for developers, not the app, and won't run on their own.
+
 ## Download and run (Windows 10/11, 64-bit)
 
-1. Download **`CMP-win32-x64.zip`** from the [latest release](../../releases/latest) and unzip it anywhere.
+1. Download **`CMP-windows-x64.zip`** ([direct link](https://github.com/SharedTestGD/CMP/releases/latest/download/CMP-windows-x64.zip), or from the [latest release](../../releases/latest)) and unzip it anywhere.
 2. Run **`CMP.exe`** inside the unzipped folder. The whole folder is the app: keep the exe next to its files. You can pin the exe to the taskbar.
 3. The first time, Windows may say **"Windows protected your PC"** because the app isn't code-signed. Click **More info → Run anyway**.
 4. **Install yt-dlp once.** YouTube blocks simple stream requests, so CMP uses
