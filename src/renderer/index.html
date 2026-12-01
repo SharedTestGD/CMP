@@ -44,6 +44,7 @@
           <div class="cv grow"><canvas id="viz-big"></canvas></div>
           <div id="viz-styles" class="chips"></div>
           <div class="row"><span class="muted">palette</span><div id="viz-palettes" class="chips small"></div></div>
+          <div class="form viz-extra" id="viz-form"></div>
         </div>
 
         <div class="view" id="view-vinyl">
@@ -75,21 +76,33 @@
           <div class="scroll form" id="overlay-form"></div>
         </div>
 
+        <div class="view" id="view-theme">
+          <div class="view-head">// THEME <span class="muted">colors &amp; saved themes</span></div>
+          <div class="scroll form" id="theme-form"></div>
+        </div>
+
         <div class="view" id="view-settings">
-          <div class="view-head">// SETTINGS <span class="muted">colors &amp; look</span></div>
+          <div class="view-head">// SETTINGS <span class="muted">text · performance · playback</span></div>
           <div class="scroll form" id="settings-form"></div>
         </div>
       </div>
 
       <nav class="tabs">
-        <button data-view="lyrics">LYRICS</button>
-        <button data-view="viz">VISUALIZERS</button>
-        <button data-view="vinyl">VINYL</button>
-        <button data-view="search">ONLINE STREAMING</button>
-        <button data-view="queue">QUEUE</button>
-        <button data-view="playlists">PLAYLISTS</button>
-        <button data-view="overlay">OVERLAY</button>
-        <button data-view="settings">SETTINGS</button>
+        <div class="tab-group" title="music">
+          <button data-view="lyrics">LYRICS</button>
+          <button data-view="search">ONLINE STREAMING</button>
+          <button data-view="queue">QUEUE</button>
+          <button data-view="playlists">PLAYLISTS</button>
+        </div>
+        <div class="tab-group" title="look">
+          <button data-view="theme">THEME</button>
+          <button data-view="viz">VISUALIZERS</button>
+          <button data-view="vinyl">VINYL</button>
+          <button data-view="overlay">OVERLAY</button>
+        </div>
+        <div class="tab-group" title="settings">
+          <button data-view="settings">SETTINGS</button>
+        </div>
       </nav>
     </div>
   </section>

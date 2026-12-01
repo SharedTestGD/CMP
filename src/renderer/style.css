@@ -69,7 +69,10 @@ h1.glow.wrap { white-space: normal; overflow-wrap: anywhere; text-wrap: balance;
 .sub { flex-shrink: 0; font-size: clamp(14px, 1.9vw, 27px); letter-spacing: 1px; margin-top: 8px; overflow-wrap: anywhere; text-shadow: 0 0 calc(6px * var(--glow)) color-mix(in srgb, var(--accent) 60%, transparent); }
 #home-viz { width: 100%; height: 70px; margin-top: 18px; opacity: .9; }
 
-.tabs { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; position: relative; z-index: 2; }
+.tabs { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; position: relative; z-index: 2; }
+/* tabs come in blocks: music · look · settings */
+.tab-group { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; padding: 4px; border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--border) 28%, transparent); background: color-mix(in srgb, var(--border) 5%, transparent); }
 .tabs button, .box, .chip {
   border: 1.5px solid color-mix(in srgb, var(--border) 70%, transparent); border-radius: 4px; padding: 6px 11px; font-size: 14px; letter-spacing: .5px;
   box-shadow: 0 0 calc(8px * var(--glow)) color-mix(in srgb, var(--border) 25%, transparent);
@@ -121,6 +124,7 @@ h1.glow.wrap { white-space: normal; overflow-wrap: anywhere; text-wrap: balance;
 .form input[type=range] { accent-color: var(--accent); width: 180px; }
 .form input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
 .form .val { color: var(--fg); min-width: 40px; }
+.viz-extra { margin-top: 6px; }
 .form .chips { margin-top: 0; }
 .saved { display: inline-flex; }
 [data-ov-save] { white-space: nowrap; flex: none; }

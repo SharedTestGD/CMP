@@ -1,6 +1,6 @@
 {
   "name": "cmp",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "CMP (Coy's Music Player): terminal-style YouTube Music player with desktop overlay",
   "main": "src/main.mjs",
   "scripts": {

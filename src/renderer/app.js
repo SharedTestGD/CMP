@@ -477,7 +477,7 @@ $('#viz-styles').addEventListener('click', (e) => { const b = e.target.closest('
 $('#viz-palettes').addEventListener('click', (e) => {
   const b = e.target.closest('[data-pal]'); if (!b) return;
   setSetting('viz.palette', b.dataset.pal);
-  if (b.dataset.pal === 'custom') toast('edit custom colors in SETTINGS');
+  if (b.dataset.pal === 'custom') toast('edit the custom colors below');
 });
 
 // ================================================================ controls
@@ -852,32 +852,18 @@ function customPaletteRow(label, path) {
   return `<label>${label}</label><div class="ctl">${cols.map((c, i) => `<input type="color" data-pal-path="${path}" data-i="${i}" value="${c}">`).join('')}
     <button class="chip" data-pal-add="${path}" ${cols.length >= 7 ? 'disabled' : ''}>+</button><button class="chip" data-pal-rm="${path}" ${cols.length <= 2 ? 'disabled' : ''}>-</button></div>`;
 }
+
 const paletteOpts = () => [...Object.keys(PALETTES), 'theme', 'custom'].map((p) => [p, p]);
 
+// Renders the SETTINGS, THEME and the visualizer's extra options together, so
+// anything that changes one (a theme, a reset) keeps all three in step.
 function renderSettingsForm() {
+  renderThemeForm();
+  renderVizForm();
   $('#settings-form').innerHTML = `
     <h3>// text</h3>
     ${textRow('big title', 'title')}
     ${textRow('subtitle', 'subtitle')}
-    <h3>// theme</h3>
-    <label>presets</label><div class="ctl chips">${Object.keys(THEMES).map((t) => `<button class="chip ${themeIs(THEMES[t]) ? 'on' : ''}" data-theme="${t}">${swatch([THEMES[t].bg, THEMES[t].accent, THEMES[t].fg])}${t}</button>`).join('')}</div>
-    <label>your themes</label><div class="ctl chips">${(S.customThemes || []).map((t, i) => `<span class="saved"><button class="chip ${themeIs(t.theme) ? 'on' : ''}" data-ctheme="${i}" title="${[t.vinyl ? `includes vinyl: ${esc(t.vinyl.name)}` : '', t.overlay ? `includes bar look: ${esc(t.overlay.name)}` : ''].filter(Boolean).join(' · ') || 'colors only'}">${swatch([t.theme.bg, t.theme.accent, t.theme.fg])}${esc(t.name)}${t.vinyl ? ' ◉' : ''}${t.overlay ? ' ▭' : ''}</button><button class="chip x" data-ctheme-del="${i}" title="delete theme">×</button></span>`).join('') || '<span class="muted">none yet. set the colors below, then save them as a theme.</span>'}</div>
-    <label>save as theme</label><div class="ctl"><input type="text" id="th-name" maxlength="40" placeholder="name your theme">
-      <select id="th-vinyl" title="a vinyl to switch to whenever this theme is picked">${themeVinylOptions()}</select>
-      <select id="th-look" title="an on-screen bar look to switch to whenever this theme is picked">${themeLookOptions()}</select>
-      <button class="chip" data-th-save>save theme</button></div>
-    ${colorRow('background', 'theme.bg')}
-    ${colorRow('text', 'theme.fg')}
-    ${colorRow('accent / glow', 'theme.accent')}
-    ${colorRow('dim text', 'theme.dim')}
-    ${colorRow('borders', 'theme.border')}
-    ${rangeRow('glow intensity', 'theme.glow', 0, 2, 0.05)}
-    ${checkRow('CRT scanlines', 'scanlines')}
-    <h3>// visualizer (main window)</h3>
-    ${chipRow('style', 'viz.style', STYLES.map((s) => [s.id, s.name.toLowerCase()]))}
-    ${chipRow('palette', 'viz.palette', paletteOpts())}
-    ${customPaletteRow('custom palette', 'viz.custom')}
-    ${checkRow('show strip on home', 'homeViz')}
     <h3>// performance</h3>
     ${chipRow('animation fps', 'fps', [['60', 'smooth · 60'], ['30', 'balanced · 30'], ['20', 'saver · 20']])}
     <label></label><div class="ctl muted">lower = less CPU. applies to the player and the on-screen bar.</div>
@@ -886,6 +872,31 @@ function renderSettingsForm() {
     <label>stream engine</label><div class="ctl">${backendInfo?.ytdlp ? `<span>yt-dlp ✓</span><span class="muted">${esc(backendInfo.ytdlp)}</span>` : '<span>built-in (limited)</span><button class="chip" id="open-setup">set up yt-dlp</button>'}</div>
     <h3>// reset</h3>
     <label>defaults</label><div class="ctl"><button class="chip" id="reset-all">reset all settings</button></div>
+  `;
+}
+function renderVizForm() {
+  $('#viz-form').innerHTML = `
+    ${customPaletteRow('custom palette', 'viz.custom')}
+    ${checkRow('show strip on home', 'homeViz')}
+  `;
+}
+function renderThemeForm() {
+  $('#theme-form').innerHTML = `
+    <h3>// themes</h3>
+    <label>presets</label><div class="ctl chips">${Object.keys(THEMES).map((t) => `<button class="chip ${themeIs(THEMES[t]) ? 'on' : ''}" data-theme="${t}">${swatch([THEMES[t].bg, THEMES[t].accent, THEMES[t].fg])}${t}</button>`).join('')}</div>
+    <label>your themes</label><div class="ctl chips">${(S.customThemes || []).map((t, i) => `<span class="saved"><button class="chip ${themeIs(t.theme) ? 'on' : ''}" data-ctheme="${i}" title="${[t.vinyl ? `includes vinyl: ${esc(t.vinyl.name)}` : '', t.overlay ? `includes bar look: ${esc(t.overlay.name)}` : ''].filter(Boolean).join(' · ') || 'colors only'}">${swatch([t.theme.bg, t.theme.accent, t.theme.fg])}${esc(t.name)}${t.vinyl ? ' ◉' : ''}${t.overlay ? ' ▭' : ''}</button><button class="chip x" data-ctheme-del="${i}" title="delete theme">×</button></span>`).join('') || '<span class="muted">none yet. set the colors below, then save them as a theme.</span>'}</div>
+    <label>save as theme</label><div class="ctl"><input type="text" id="th-name" maxlength="40" placeholder="name your theme">
+      <select id="th-vinyl" title="a vinyl to switch to whenever this theme is picked">${themeVinylOptions()}</select>
+      <select id="th-look" title="an on-screen bar look to switch to whenever this theme is picked">${themeLookOptions()}</select>
+      <button class="chip" data-th-save>save theme</button></div>
+    <h3>// colors</h3>
+    ${colorRow('background', 'theme.bg')}
+    ${colorRow('text', 'theme.fg')}
+    ${colorRow('accent / glow', 'theme.accent')}
+    ${colorRow('dim text', 'theme.dim')}
+    ${colorRow('borders', 'theme.border')}
+    ${rangeRow('glow intensity', 'theme.glow', 0, 2, 0.05)}
+    ${checkRow('CRT scanlines', 'scanlines')}
   `;
 }
 
@@ -1035,6 +1046,8 @@ function wireForm(root, rerender) {
   });
 }
 wireForm($('#settings-form'), renderSettingsForm);
+wireForm($('#theme-form'), renderSettingsForm);
+wireForm($('#viz-form'), renderSettingsForm);
 wireForm($('#overlay-form'), renderOverlayForm);
 $('#overlay-form').addEventListener('keydown', (e) => {
   if (e.target.id === 'look-name' && e.key === 'Enter') return saveLook();
@@ -1147,7 +1160,7 @@ async function saveCustomTheme() {
   const extras = [vinyl && `vinyl "${vinyl.name}"`, overlay && `bar look "${overlay.name}"`].filter(Boolean).join(' and ');
   toast(`saved theme "${name}"${extras ? ` with ${extras}` : ''}`);
 }
-$('#settings-form').addEventListener('keydown', (e) => { if (e.target.id === 'th-name' && e.key === 'Enter') saveCustomTheme(); });
+$('#theme-form').addEventListener('keydown', (e) => { if (e.target.id === 'th-name' && e.key === 'Enter') saveCustomTheme(); });
 
 // ================================================================ vinyl editor
 // The record's whole look lives in S.vinyl (see vinyl.js). Built-in presets
