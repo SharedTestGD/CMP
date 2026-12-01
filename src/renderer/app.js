@@ -339,9 +339,11 @@ async function doSearch(q) {
     // a few seconds, so this usually finishes before you click.
     results.slice(0, 2).forEach((s, i) => api.yt.prepare(s.id, 2 - i));
   } catch (e) {
-    $('#search-status').textContent = `search failed: ${e.message || e}`;
+    $('#search-status').textContent = `search failed: ${errText(e)}`;
   }
 }
+// Errors from the main process arrive as "Error invoking remote method 'x': Error: msg"; keep just msg.
+const errText = (e) => String(e?.message || e).replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, '');
 $('#results').addEventListener('click', (e) => {
   const row = e.target.closest('.item'); if (!row) return;
   const s = results[+row.dataset.i];

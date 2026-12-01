@@ -13,15 +13,44 @@ Platform.shim.eval = (data) => {
   return vm.runInContext(`(function(){\n${data.output}\n})()`, ctx, { timeout: 5000 });
 };
 
-let ytPromise = null;
+let ytPromise = null, ytCacheDir;
 export function getYT(cacheDir) {
+  if (cacheDir) ytCacheDir = cacheDir;
   if (!ytPromise) {
     ytPromise = Innertube.create({
-      cache: cacheDir ? new UniversalCache(true, cacheDir) : undefined,
+      cache: ytCacheDir ? new UniversalCache(true, ytCacheDir) : undefined,
       generate_session_locally: true,
     }).catch((e) => { ytPromise = null; throw e; });
   }
   return ytPromise;
+}
+
+// "fetch failed" and friends: the request never got an answer (internet
+// dropped, the PC just woke from sleep, a VPN / firewall / antivirus blocked
+// it). Different from YouTube answering with an error.
+const NET_CODES = /^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|EPIPE|UND_ERR_\w+)$/;
+function isNetworkError(e) {
+  for (let x = e, i = 0; x && i < 5; x = x.cause, i++) {
+    if (NET_CODES.test(x.code || '')) return true;
+    if (/fetch failed|network|socket hang up|other side closed/i.test(x.message || '')) return true;
+  }
+  return false;
+}
+const OFFLINE_MSG = "can't reach YouTube. Check your internet connection, and that no VPN, firewall or antivirus is blocking CMP, then try again.";
+
+// Run a YouTube request. On a network error, start over with a fresh
+// connection and try once more (a connection left over from before the PC
+// slept is often dead); if that fails too, say so in plain words.
+async function withRetry(fn) {
+  try { return await fn(await getYT()); } catch (e) {
+    if (!isNetworkError(e)) throw e;
+    ytPromise = null;
+    await new Promise((r) => setTimeout(r, 700));
+    try { return await fn(await getYT()); } catch (e2) {
+      if (isNetworkError(e2)) { const err = new Error(OFFLINE_MSG); err.offline = true; throw err; }
+      throw e2;
+    }
+  }
 }
 
 const txt = (t) => (t == null ? '' : typeof t === 'string' ? t : t.toString?.() ?? String(t.text ?? ''));
@@ -48,8 +77,7 @@ function mapSong(item) {
 }
 
 export async function search(query, filter = 'song') {
-  const yt = await getYT();
-  const res = await yt.music.search(query, { type: filter });
+  const res = await withRetry((yt) => yt.music.search(query, { type: filter }));
   const out = [];
   for (const shelf of res.contents || []) {
     for (const item of shelf.contents || []) {
@@ -62,9 +90,8 @@ export async function search(query, filter = 'song') {
 }
 
 export async function suggestions(query) {
-  const yt = await getYT();
   try {
-    const sections = await yt.music.getSearchSuggestions(query);
+    const sections = await withRetry((yt) => yt.music.getSearchSuggestions(query));
     const out = [];
     for (const sec of sections) for (const c of sec.contents || []) {
       const t = txt(c.suggestion) || txt(c.query);
@@ -75,8 +102,7 @@ export async function suggestions(query) {
 }
 
 export async function upNext(videoId) {
-  const yt = await getYT();
-  const panel = await yt.music.getUpNext(videoId, true);
+  const panel = await withRetry((yt) => yt.music.getUpNext(videoId, true));
   return (panel.contents || [])
     .filter((c) => c.is(YTNodes.PlaylistPanelVideo))
     .map((c) => mapSong({ ...c, id: c.video_id, artists: c.artists, thumbnail: c.thumbnail, duration: c.duration }))

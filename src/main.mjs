@@ -1,7 +1,8 @@
 // CMP (Coy's Music Player) — Electron main process.
 // NOTE: deliberately no system-tray icon and no background mode. Closing the
 // main window fully quits the app (overlay, stream server and hotkeys included).
-import { app, BrowserWindow, ipcMain, globalShortcut, screen, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, net } from 'electron';
+import { Platform } from 'youtubei.js';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -298,6 +299,11 @@ app.on('before-quit', () => { quitting = true; flushSettings(); globalShortcut.u
 app.on('will-quit', () => globalShortcut.unregisterAll());
 
 app.whenReady().then(async () => {
+  // YouTube's API answers now carry headers bigger than the 16 KB that the
+  // Node.js built into Electron accepts, so its fetch fails with "fetch
+  // failed" (UND_ERR_HEADERS_OVERFLOW). Send youtubei.js's requests through
+  // Chromium's network stack instead, like a browser would.
+  Platform.shim.fetch = (input, init) => net.fetch(input, init);
   loadSettings();
   const p = await startProxy(path.join(__dirname, '..'), path.join(app.getPath('userData'), 'stream-cache.json'));
   proxyServer = p.server; proxyPort = p.port;
