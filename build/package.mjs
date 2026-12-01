@@ -15,7 +15,7 @@ const [appPath] = await packager({
   out: 'release',
   overwrite: true,
   asar: true,
-  appVersion: '1.0.2',
+  appVersion: '1.0.3',
   win32metadata: { ProductName: 'CMP', FileDescription: "CMP - Coy's Music Player", CompanyName: 'Coy' },
   // Paths are relative to the project root and start with "/".
   ignore: [/^\/release($|\/)/, /^\/build($|\/)/, /^\/bin($|\/)/, /^\/dist($|\/)/, /^\/CMP\.cmd$/, /^\/\.claude($|\/)/],

@@ -104,7 +104,7 @@ export class DotDisc {
   // art or the bar's scale, so it is worked out once here and reused every
   // frame. Units: the disc radius is 1.
   build() {
-    const st = this.style, density = Math.max(8, st.density * this.scale);
+    const st = this.style, density = Math.max(4, st.density * this.scale);
     const step = 1 / density;
     const hole = st.hole, label = st.label;
     const rimFrom = st.rimWidth > 0 ? 1 - step * 0.9 * st.rimWidth : Infinity;
@@ -215,7 +215,10 @@ export class DotDisc {
     if (!c || c.style !== this.style || c.lum !== this.lum || c.scale !== this.scale) this.build();
     const { step, fixed, live, level, NB } = this.cache;
     const cx = w / 2, cy = h / 2;
-    const R = Math.min(w, h) * 0.48 * (1 + energy * 0.03);
+    // the outer dots stick out past the radius by half a dot; with big dots
+    // (low density, or the small disc on the bar) shrink so they stay in view
+    const fit = Math.min(1, 0.49 / (0.48 * 1.03 * (1 + step * 0.46)));
+    const R = Math.min(w, h) * 0.48 * fit * (1 + energy * 0.03);
     const rMax = step * 0.46 * R;
     // record -> screen: turn by the angle and scale up by the radius
     const cos = Math.cos(-this.angle) * R, sin = Math.sin(-this.angle) * R;

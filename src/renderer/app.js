@@ -1077,7 +1077,17 @@ document.addEventListener('click', (e) => {
   const range = span?.previousElementSibling;
   if (!span || range?.type !== 'range' || span.querySelector('input')) return;
   const isPct = span.textContent.includes('%');
-  editNumber(span, isPct ? +(range.value * 100).toFixed(2) : +range.value, (n) => {
+  // vinyl shape values may go past the slider's ends when typed (like volume)
+  const free = range.hasAttribute('data-free') && range.dataset.vk;
+  const cur = free ? S.vinyl[free] : +range.value;
+  editNumber(span, isPct ? +(cur * 100).toFixed(2) : +cur, (n) => {
+    if (free) {
+      const v = vyClone(); v[free] = isPct ? n / 100 : n;
+      vySet(v);
+      range.value = S.vinyl[free]; // the slider sits at its end; the number shows the real value
+      span.textContent = vyVal(free, S.vinyl[free]);
+      return;
+    }
     range.value = Math.min(+range.max, Math.max(+range.min, isPct ? n / 100 : n));
     range.dispatchEvent(new Event('input', { bubbles: true }));
     range.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1147,7 +1157,8 @@ const vyClone = () => structuredClone(normalizeVinyl(S.vinyl));
 const pct = (v) => `${Math.round(v * 100)}%`;
 const vyFmt = {
   density: (v) => `${v} dots`,
-  speed: (v) => (+v === 0 ? 'still' : `${Math.abs(v).toFixed(1)} ${v > 0 ? 'clockwise' : 'counter-clockwise'}`),
+  // kept short so the slider doesn't jump around as the label changes length
+  speed: (v) => (+v === 0 ? '0 s' : `${Math.abs(v).toFixed(1)} ${v > 0 ? 'c' : 'cc'}`),
   hole: pct, label: pct, r: pct, inner: pct, outer: pct,
   rimWidth: (v) => (+v === 0 ? 'none' : `${(+v).toFixed(1)} dots`),
   width: (v, kind) => (kind === 'cuts' ? `${Math.round(v)}°` : `${(+v).toFixed(1)} dots`),
@@ -1183,10 +1194,10 @@ function renderVinylForm() {
     <h3>// disc</h3>
     <label>pattern</label><div class="ctl chips">${[['art', 'album art dots'], ['grooves', 'vinyl grooves'], ['solid', 'plain']].map(([k, n]) => `<button class="chip ${v.pattern === k ? 'on' : ''}" data-vy-pattern="${k}">${n}</button>`).join('')}</div>
     <label>shape</label><div class="ctl vy-grid">
-      ${vySlider('dot density', 'density', v.density, 16, 56, 1)}
-      ${vySlider('hole size', 'hole', v.hole, 0, 0.5, 0.01)}
-      ${vySlider('label size', 'label', v.label, 0, 0.8, 0.01)}
-      ${vySlider('rim thickness', 'rimWidth', v.rimWidth, 0, 4, 0.1)}
+      ${vySlider('dot density', 'density', v.density, 16, 56, 1, 'data-free')}
+      ${vySlider('hole size', 'hole', v.hole, 0, 0.5, 0.01, 'data-free')}
+      ${vySlider('label size', 'label', v.label, 0, 0.8, 0.01, 'data-free')}
+      ${vySlider('rim thickness', 'rimWidth', v.rimWidth, 0, 4, 0.1, 'data-free')}
     </div>
     <label>spin while playing</label><div class="ctl vy-grid">${vySlider('speed', 'speed', v.speed, -3, 3, 0.1)}</div>
     ${checkRow('show on the on-screen bar', 'overlay.showDisc')}

@@ -214,7 +214,7 @@ body.no-crt .crt { display: none; }
 .form .vy-grid { grid-template-columns: auto minmax(70px, 180px) minmax(0, auto); }
 .form .vy-grid input[type=range] { width: 100%; min-width: 0; }
 .form .vy-grid .val { min-width: 0; white-space: nowrap; }
-.form .vy-grid .val { min-width: 4.2em; }
+.form .vy-grid .val { min-width: 5em; }
 
 /* click a slider's number to type a value */
 input[type=range] + .val { cursor: text; border-bottom: 1px dotted transparent; }

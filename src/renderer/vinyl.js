@@ -42,6 +42,7 @@ export const ORIGINAL_VINYL = Object.freeze({
 
 export const BUILTIN_VINYLS = [DEFAULT_VINYL, ORIGINAL_VINYL];
 
+export const MIN_DENSITY = 4, MAX_DENSITY = 160;
 const clamp = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
 const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : d);
 
@@ -54,11 +55,13 @@ export function normalizeVinyl(v) {
   return {
     name: String(v.name || 'Custom').slice(0, 40),
     pattern: ['art', 'grooves', 'solid'].includes(v.pattern) ? v.pattern : d.pattern,
-    density: Math.round(clamp(v.density, 12, 60, d.density)),
+    // shape values can be typed past the sliders; these are only the limits
+    // where the disc stops making sense (or, for density, stays smooth)
+    density: Math.round(clamp(v.density, MIN_DENSITY, MAX_DENSITY, d.density)),
     speed: clamp(v.speed, -4, 4, d.speed),
-    hole: clamp(v.hole, 0, 0.6, d.hole),
-    label: clamp(v.label, 0, 0.9, d.label),
-    rimWidth: clamp(v.rimWidth, 0, 4, d.rimWidth),
+    hole: clamp(v.hole, 0, 1, d.hole),
+    label: clamp(v.label, 0, 1, d.label),
+    rimWidth: clamp(v.rimWidth, 0, MAX_DENSITY, d.rimWidth),
     zones,
     rings: (Array.isArray(v.rings) ? v.rings : d.rings).slice(0, 12).map((r) => ({
       r: clamp(r.r, 0, 1, 0.6), width: clamp(r.width, 0.5, 8, 1), brightness: clamp(r.brightness, 0, 2, 0.35), color: hex(r.color, C),
