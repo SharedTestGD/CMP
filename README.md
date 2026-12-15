@@ -4,7 +4,7 @@ A desktop music player in the style of a glowing CRT terminal. It plays anything
 
 ## Download and run (Windows 10/11, 64-bit)
 
-1. Download **`CMP-windows-x64.zip`** ([direct link](https://github.com/SharedTestGD/CMP/releases/latest/download/CMP-windows-x64.zip), or from the [latest release](../../releases/latest)) and unzip it anywhere.
+1. Download **`CMP-windows-x64.zip`** and unzip it anywhere.
 2. Run **`CMP.exe`** inside the unzipped folder.
 3. **Install yt-dlp once.** YouTube blocks simple stream requests, so CMP uses
    [yt-dlp](https://github.com/yt-dlp/yt-dlp) to get the audio. CMP shows this when you first play a song. In PowerShell:
