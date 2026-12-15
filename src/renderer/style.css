@@ -28,7 +28,7 @@ canvas { display: block; }
 /* ---- frames ---- */
 .frame {
   border: 1.5px solid color-mix(in srgb, var(--border) 75%, transparent);
-  border-radius: 8px; margin: 0;
+  border-radius: var(--radius); margin: 0;
   box-shadow: 0 0 calc(10px * var(--glow)) color-mix(in srgb, var(--border) 25%, transparent), inset 0 0 calc(18px * var(--glow)) color-mix(in srgb, var(--border) 8%, transparent);
 }
 fieldset.frame { padding: 2px 12px 6px; min-width: 0; }
@@ -107,6 +107,13 @@ h1.glow.wrap { white-space: normal; overflow-wrap: anywhere; text-wrap: balance;
 .list .dur { color: var(--dim); }
 .list .act { color: var(--dim); padding: 2px 6px; border: 1px solid transparent; border-radius: 3px; }
 .list .act:hover { color: var(--accent); border-color: var(--accent); }
+/* an opened YouTube Music playlist: its name and buttons stay at the top */
+.pl-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 4px 0 8px; margin-bottom: 4px; background: var(--bg);
+  border-bottom: 1px dashed color-mix(in srgb, var(--dim) 50%, transparent); }
+.pl-bar .chip { margin: 0; }
+.pl-bar .pl-name { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; }
+.pl-bar .pl-name b, .pl-bar .pl-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list .item.pl-hit .dur { color: var(--dim); font-size: 12px; }
 
 /* lyrics */
 .lyrics { font-size: 17px; line-height: 1.7; scroll-behavior: smooth; mask-image: linear-gradient(transparent, black 12%, black 88%, transparent); padding: 30px 0; }
@@ -159,8 +166,29 @@ h1.glow.wrap { white-space: normal; overflow-wrap: anywhere; text-wrap: balance;
 #toast.on { opacity: 1; }
 
 /* CRT scanlines */
-.crt { pointer-events: none; position: fixed; inset: 0; z-index: 30; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.16) 2px 3px); }
+/* CRT effect (SETTINGS -> window). Every part is tuned with a variable; the
+   defaults reproduce the original look: thin scanlines, nothing else. */
+:root { --crt-a: .16; --crt-p: 3px; --crt-v: 0; --crt-f: 0; --crt-g: 0; --radius: 8px; }
+.crt { pointer-events: none; position: fixed; inset: 0; z-index: 30; overflow: hidden;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 calc(var(--crt-p) - 1px), rgba(0,0,0,var(--crt-a)) calc(var(--crt-p) - 1px) var(--crt-p)); }
 body.no-crt .crt { display: none; }
+.crt i { position: absolute; inset: 0; display: none; }
+/* dark corners, like the curved glass of an old screen */
+.crt .crt-vig { background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,calc(var(--crt-v) * .85)) 100%); }
+body.crt-v .crt-vig { display: block; }
+/* grain: a noise tile that jumps around (moved by the compositor, so it's cheap) */
+.crt .crt-grain { inset: -64px; opacity: calc(var(--crt-g) * .35);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.6 -.3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: crt-grain .6s steps(6) infinite; }
+body.crt-g .crt-grain { display: block; }
+@keyframes crt-grain { 0% { transform: translate(0, 0); } 20% { transform: translate(-37px, 21px); } 40% { transform: translate(23px, -45px); } 60% { transform: translate(-51px, -13px); } 80% { transform: translate(41px, 33px); } 100% { transform: translate(-9px, 52px); } }
+/* flicker: the whole screen dims a touch, unevenly */
+.crt .crt-flick { background: #000; opacity: 0; animation: crt-flick 2.3s steps(1) infinite; }
+body.crt-f .crt-flick { display: block; }
+@keyframes crt-flick {
+  0% { opacity: calc(var(--crt-f) * .05); } 7% { opacity: calc(var(--crt-f) * .14); } 9% { opacity: calc(var(--crt-f) * .03); }
+  31% { opacity: calc(var(--crt-f) * .09); } 33% { opacity: 0; } 52% { opacity: calc(var(--crt-f) * .12); } 54% { opacity: calc(var(--crt-f) * .04); }
+  77% { opacity: calc(var(--crt-f) * .16); } 79% { opacity: calc(var(--crt-f) * .06); } 90% { opacity: 0; } }
 
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 40; }
 .modal.on { display: flex; }
@@ -204,7 +232,7 @@ body.no-crt .crt { display: none; }
 .form .vy-grid { grid-template-columns: auto minmax(90px, 180px) auto; }
 .chip.lock::after { content: ' \1F512'; font-size: 10px; opacity: .7; }
 .saved .chip.on + .chip.x { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
-#vy-name { max-width: 240px; flex: 1; }
+#vy-name, #wl-name { max-width: 240px; flex: 1; }
 
 .form select { background: var(--bg); color: var(--fg); border: 1px solid color-mix(in srgb, var(--border) 50%, transparent); border-radius: 3px; padding: 3px 6px; max-width: 280px; }
 #th-name { max-width: 200px; }

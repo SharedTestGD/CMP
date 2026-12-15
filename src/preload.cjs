@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('cmp', {
     search: (q, filter) => ipcRenderer.invoke('yt:search', q, filter),
     suggest: (q) => ipcRenderer.invoke('yt:suggest', q),
     upNext: (id) => ipcRenderer.invoke('yt:upnext', id),
+    playlist: (id) => ipcRenderer.invoke('yt:playlist', id),
     prepare: (id, prio) => ipcRenderer.invoke('yt:prepare', id, prio),
     lastError: (id) => ipcRenderer.invoke('yt:last-error', id),
     backend: (recheck) => ipcRenderer.invoke('yt:backend', recheck),

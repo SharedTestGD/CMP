@@ -76,8 +76,26 @@ function mapSong(item) {
   };
 }
 
+// A playlist in search results: who made it and how popular, from the row's
+// second line ("Lofi Fruits • 3.3M views").
+function mapPlaylist(item) {
+  if (!item.id) return null;
+  const line = (item.flex_columns || []).slice(1).map((c) => txt(c.title)).join(' • ');
+  return {
+    id: item.id,
+    title: txt(item.title) || 'Untitled playlist',
+    author: txt(item.author?.name) || (typeof item.author === 'string' ? item.author : '') || line.split(' • ')[0] || '',
+    info: line.split(' • ').slice(1).join(' • '),
+    thumb: bestThumb(item.thumbnail?.contents || item.thumbnails || item.thumbnail),
+  };
+}
+
 export async function search(query, filter = 'song') {
   const res = await withRetry((yt) => yt.music.search(query, { type: filter }));
+  if (filter === 'playlist') {
+    return (res.contents || []).flatMap((s) => s.contents || [])
+      .filter((i) => i.item_type === 'playlist').map(mapPlaylist).filter(Boolean);
+  }
   const out = [];
   for (const shelf of res.contents || []) {
     for (const item of shelf.contents || []) {
@@ -99,6 +117,37 @@ export async function suggestions(query) {
     }
     return out.slice(0, 8);
   } catch { return []; }
+}
+
+// The songs in a YouTube Music playlist. Big playlists come in pages of about
+// 100; stop at `max` so a 5,000-song playlist doesn't take forever.
+export async function playlist(id, max = 500) {
+  const pl = await withRetry((yt) => yt.music.getPlaylist(id));
+  const tracks = [], seen = new Set();
+  const take = (items) => {
+    for (const it of items || []) {
+      if (it.item_type && !['song', 'video'].includes(it.item_type)) continue;
+      const s = mapSong(it);
+      if (s && !seen.has(s.id)) { seen.add(s.id); tracks.push(s); }
+    }
+  };
+  take(pl.items);
+  let page = pl;
+  while (page.has_continuation && tracks.length < max) {
+    try { page = await withRetry(() => page.getContinuation()); } catch { break; }
+    const before = tracks.length;
+    take(page.items);
+    if (tracks.length === before) break; // nothing new: stop rather than loop
+  }
+  const h = pl.header || {};
+  return {
+    id,
+    title: txt(h.title) || 'Playlist',
+    info: [txt(h.subtitle), txt(h.second_subtitle)].filter(Boolean).join(' · '),
+    thumb: bestThumb(h.thumbnail?.contents || h.thumbnails || h.thumbnail),
+    tracks: tracks.slice(0, max),
+    more: tracks.length >= max && !!page.has_continuation,
+  };
 }
 
 export async function upNext(videoId) {

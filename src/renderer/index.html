@@ -54,7 +54,7 @@
 
         <div class="view" id="view-search">
           <div class="view-head">// ONLINE STREAMING <span id="search-status" class="muted">type in SEARCH ONLINE below and press enter</span>
-            <span class="filters"><button data-filter="song" class="chip on">songs</button><button data-filter="video" class="chip">videos</button></span>
+            <span class="filters"><button data-filter="song" class="chip on">songs</button><button data-filter="video" class="chip">videos</button><button data-filter="playlist" class="chip">playlists</button></span>
           </div>
           <div id="results" class="scroll list"></div>
         </div>
@@ -81,6 +81,11 @@
           <div class="scroll form" id="theme-form"></div>
         </div>
 
+        <div class="view" id="view-window">
+          <div class="view-head">// WINDOW <span class="muted">CRT effect &amp; the player window</span></div>
+          <div class="scroll form" id="window-form"></div>
+        </div>
+
         <div class="view" id="view-settings">
           <div class="view-head">// SETTINGS <span class="muted">text · performance · playback</span></div>
           <div class="scroll form" id="settings-form"></div>
@@ -99,6 +104,7 @@
           <button data-view="viz">VISUALIZERS</button>
           <button data-view="vinyl">VINYL</button>
           <button data-view="overlay">OVERLAY</button>
+          <button data-view="window">WINDOW</button>
         </div>
         <div class="tab-group" title="settings">
           <button data-view="settings">SETTINGS</button>
@@ -142,7 +148,7 @@
       <div class="row"><button class="box" id="setup-copy">COPY COMMAND</button><button class="box" id="setup-recheck">RE-CHECK</button><button class="box" id="setup-close">CLOSE</button><span id="setup-status" class="muted"></span></div>
     </div>
   </div>
-  <div class="crt"></div>
+  <div class="crt"><i class="crt-vig"></i><i class="crt-grain"></i><i class="crt-flick"></i></div>
 </div>
 <div id="pl-pop" class="pl-pop"></div>
   <script type="module" src="app.js"></script>

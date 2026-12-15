@@ -69,6 +69,21 @@ function applySettings() {
   for (const k of ['bg', 'fg', 'accent', 'dim', 'border']) r.setProperty(`--${k}`, S.theme[k]);
   r.setProperty('--glow', S.theme.glow);
   document.body.classList.toggle('no-crt', !S.scanlines);
+  const crt = { ...DEFAULTS.crt, ...S.crt };
+  r.setProperty('--crt-a', crt.strength);
+  r.setProperty('--crt-p', `${crt.spacing}px`);
+  r.setProperty('--crt-v', crt.vignette);
+  r.setProperty('--crt-f', crt.flicker);
+  r.setProperty('--crt-g', crt.grain);
+  // the extra layers only exist (and only animate) when they're turned up
+  document.body.classList.toggle('crt-v', crt.vignette > 0);
+  document.body.classList.toggle('crt-f', crt.flicker > 0);
+  document.body.classList.toggle('crt-g', crt.grain > 0);
+  r.setProperty('--radius', `${S.window?.radius ?? DEFAULTS.window.radius}px`);
+  if ($('#window-form')?.childElementCount) {
+    const cur = windowLook(), looks = allWindowLooks();
+    $$('#window-form [data-wl]').forEach((b) => b.classList.toggle('on', sameWindowLook(looks[+b.dataset.wl].look, cur)));
+  }
   $('#big-title').textContent = S.title;
   fitTitle();
   $('#big-sub').textContent = S.subtitle;
@@ -326,25 +341,123 @@ function songRow(s, i, extra = '') {
   </div>`;
 }
 
+// ---- YouTube Music playlists (the "playlists" filter)
+let plHits = [];            // playlists found by the last search
+let ytPl = null;            // the YouTube playlist being looked at, or null
+const ytPlCache = new Map(); // id -> loaded playlist, so going back and forth is instant
+let searchToken = 0;        // a newer search or click wins over a slow older one
+const songActs = `<button class="act" data-act="next" title="play next">&raquo;</button><button class="act" data-act="add" title="add to a playlist (or the queue)">+</button>`;
+
+function renderPlHits(q) {
+  ytPl = null; results = [];
+  $('#search-status').textContent = `${plHits.length} playlists for "${q}"`;
+  $('#results').innerHTML = plHits.map((p, i) => `<div class="item pl-hit" data-pi="${i}" title="open this playlist">
+    <span class="idx">${String(i + 1).padStart(2, '0')}</span>
+    ${p.thumb ? `<img loading="lazy" src="${esc(img(p.thumb))}">` : '<span></span>'}
+    <span class="tt"><b>${esc(p.title)}</b><span>${esc(p.author)}${p.info ? ` · ${esc(p.info)}` : ''}</span></span>
+    <span class="dur">playlist</span>
+    <span><button class="act" data-act="pl-play" title="play this playlist">&#9654;</button><button class="act" data-act="pl-save" title="save to your PLAYLISTS">+</button></span>
+  </div>`).join('') || '<div class="muted">no playlists found.</div>';
+}
+async function loadYtPlaylist(id) {
+  if (ytPlCache.has(id)) return ytPlCache.get(id);
+  const p = await api.yt.playlist(id);
+  ytPlCache.set(id, p);
+  return p;
+}
+async function openYtPlaylist(i) {
+  const hit = plHits[i]; if (!hit) return;
+  const my = ++searchToken;
+  $('#search-status').textContent = `loading "${hit.title}"...`;
+  try {
+    const p = await loadYtPlaylist(hit.id);
+    if (my !== searchToken) return;
+    ytPl = p; results = p.tracks;
+    $('#search-status').textContent = `${p.tracks.length}${p.more ? '+' : ''} songs in this playlist`;
+    $('#results').innerHTML = `<div class="pl-bar">
+        <button class="chip" data-pl="back" title="back to the playlists">&larr; back</button>
+        <span class="pl-name"><b>${esc(p.title)}</b><span class="muted">${esc(hit.author)}${p.info ? ` · ${esc(p.info)}` : ''}</span></span>
+        <button class="chip" data-pl="play">play all</button><button class="chip" data-pl="shuffle">shuffle</button><button class="chip" data-pl="save" title="save to your PLAYLISTS">save to my playlists</button>
+      </div>` + (p.tracks.map((s, k) => songRow(s, k, songActs)).join('') || '<div class="muted">this playlist has no playable songs.</div>');
+    $('#results').scrollTop = 0;
+    highlightResults();
+    p.tracks.slice(0, 1).forEach((s) => api.yt.prepare(s.id, 2));
+  } catch (e) {
+    if (my === searchToken) $('#search-status').textContent = `couldn't open the playlist: ${errText(e)}`;
+  }
+}
+const shuffled = (a) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+function playYtPlaylist(p, mix = false) {
+  if (!p.tracks.length) { toast('this playlist has no playable songs'); return; }
+  playList(mix ? shuffled(p.tracks) : p.tracks, 0);
+  toast(`playing "${p.title}" (${p.tracks.length} songs)`);
+}
+function saveYtPlaylist(p) {
+  if (!p.tracks.length) { toast('this playlist has no playable songs'); return; }
+  const have = playlists.find((x) => x.src === p.id);
+  if (have) { have.songs = p.tracks.map(plSong); plSave(); toast(`updated "${have.name}" in PLAYLISTS (${p.tracks.length} songs)`); return; }
+  const mine = plCreate(p.title, p.tracks);
+  mine.src = p.id; plSave(); // remember where it came from, so saving again updates it
+  toast(`saved "${mine.name}" to PLAYLISTS (${p.tracks.length} songs)`);
+}
+// play / save straight from the list of playlists
+async function ytPlaylistAction(i, act) {
+  const hit = plHits[i]; if (!hit) return;
+  toast(`loading "${hit.title}"...`);
+  try {
+    const p = await loadYtPlaylist(hit.id);
+    if (act === 'pl-play') playYtPlaylist(p); else saveYtPlaylist(p);
+  } catch (e) { toast(`couldn't load the playlist: ${errText(e)}`); }
+}
+
+let lastQuery = '';
 async function doSearch(q) {
   showView('search');
+  lastQuery = q;
+  const my = ++searchToken;
   $('#search-status').textContent = `searching "${q}"...`;
   $('#results').innerHTML = '';
+  if (filter === 'playlist') {
+    try {
+      const hits = await api.yt.search(q, 'playlist');
+      if (my !== searchToken) return;
+      plHits = hits; renderPlHits(q);
+    } catch (e) { if (my === searchToken) $('#search-status').textContent = `search failed: ${errText(e)}`; }
+    return;
+  }
+  ytPl = null;
   try {
-    results = await api.yt.search(q, filter);
+    const found = await api.yt.search(q, filter);
+    if (my !== searchToken) return;
+    results = found;
     $('#search-status').textContent = `${results.length} results for "${q}"`;
-    $('#results').innerHTML = results.map((s, i) => songRow(s, i, `<button class="act" data-act="next" title="play next">&raquo;</button><button class="act" data-act="add" title="add to a playlist (or the queue)">+</button>`)).join('') || '<div class="muted">no results.</div>';
+    $('#results').innerHTML = results.map((s, i) => songRow(s, i, songActs)).join('') || '<div class="muted">no results.</div>';
     highlightResults();
     // Look up the top hits right away; YouTube makes a fresh stream link wait
     // a few seconds, so this usually finishes before you click.
     results.slice(0, 2).forEach((s, i) => api.yt.prepare(s.id, 2 - i));
   } catch (e) {
-    $('#search-status').textContent = `search failed: ${errText(e)}`;
+    if (my === searchToken) $('#search-status').textContent = `search failed: ${errText(e)}`;
   }
 }
 // Errors from the main process arrive as "Error invoking remote method 'x': Error: msg"; keep just msg.
 const errText = (e) => String(e?.message || e).replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, '');
 $('#results').addEventListener('click', (e) => {
+  const bar = e.target.closest('[data-pl]');
+  if (bar && ytPl) {
+    const a = bar.dataset.pl;
+    if (a === 'back') { ++searchToken; renderPlHits(lastQuery); }
+    else if (a === 'play') playYtPlaylist(ytPl);
+    else if (a === 'shuffle') playYtPlaylist(ytPl, true);
+    else if (a === 'save') saveYtPlaylist(ytPl);
+    return;
+  }
+  const hit = e.target.closest('.pl-hit');
+  if (hit) {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act) ytPlaylistAction(+hit.dataset.pi, act); else openYtPlaylist(+hit.dataset.pi);
+    return;
+  }
   const row = e.target.closest('.item'); if (!row) return;
   const s = results[+row.dataset.i];
   const act = e.target.closest('[data-act]')?.dataset.act;
@@ -838,6 +951,11 @@ function colorRow(label, path) {
 function rangeRow(label, path, min, max, step, unit = '') {
   return `<label>${label}</label><div class="ctl"><input type="range" data-path="${path}" min="${min}" max="${max}" step="${step}" value="${get(path)}"><span class="val">${get(path)}${unit}</span></div>`;
 }
+function fmtRow(label, path, min, max, step, fmt) {
+  const v = get(path);
+  return `<label>${label}</label><div class="ctl"><input type="range" data-path="${path}" data-fmt="${fmt}" min="${min}" max="${max}" step="${step}" value="${v}"><span class="val">${fmtVal(v, fmt)}</span></div>`;
+}
+const fmtVal = (v, fmt) => (fmt === 'pct' ? `${Math.round(v * 100)}%` : fmt === 'px' ? `${v}px` : v);
 function checkRow(label, path) {
   return `<label>${label}</label><div class="ctl"><input type="checkbox" data-path="${path}" ${get(path) ? 'checked' : ''}></div>`;
 }
@@ -859,6 +977,7 @@ const paletteOpts = () => [...Object.keys(PALETTES), 'theme', 'custom'].map((p) 
 // anything that changes one (a theme, a reset) keeps all three in step.
 function renderSettingsForm() {
   renderThemeForm();
+  renderWindowForm();
   renderVizForm();
   $('#settings-form').innerHTML = `
     <h3>// text</h3>
@@ -874,6 +993,73 @@ function renderSettingsForm() {
     <label>defaults</label><div class="ctl"><button class="chip" id="reset-all">reset all settings</button></div>
   `;
 }
+// ---- WINDOW tab
+// A window look is the CRT effect plus how round the frames are. Built-in
+// looks can't be changed; your own are saved in S.windowPresets.
+const WINDOW_LOOKS = [
+  { name: 'Classic', look: { scanlines: true, crt: { strength: 0.16, spacing: 3, vignette: 0, flicker: 0, grain: 0 }, radius: 8 } },
+  { name: 'Clean', look: { scanlines: false, crt: { strength: 0.16, spacing: 3, vignette: 0, flicker: 0, grain: 0 }, radius: 8 } },
+  { name: 'Arcade', look: { scanlines: true, crt: { strength: 0.24, spacing: 3, vignette: 0.35, flicker: 0, grain: 0.08 }, radius: 12 } },
+  { name: 'Retro TV', look: { scanlines: true, crt: { strength: 0.32, spacing: 4, vignette: 0.6, flicker: 0.3, grain: 0.18 }, radius: 18 } },
+  { name: 'Sharp', look: { scanlines: true, crt: { strength: 0.1, spacing: 2, vignette: 0, flicker: 0, grain: 0 }, radius: 0 } },
+];
+const windowLook = () => ({ scanlines: !!S.scanlines, crt: { ...DEFAULTS.crt, ...S.crt }, radius: S.window?.radius ?? DEFAULTS.window.radius });
+const sameWindowLook = (a, b) => JSON.stringify([a.scanlines, ...Object.keys(DEFAULTS.crt).map((k) => +a.crt[k]), +a.radius])
+  === JSON.stringify([b.scanlines, ...Object.keys(DEFAULTS.crt).map((k) => +b.crt[k]), +b.radius]);
+const allWindowLooks = () => [...WINDOW_LOOKS.map((l) => ({ ...l, builtin: true })), ...(S.windowPresets || [])];
+function renderWindowForm() {
+  const cur = windowLook();
+  const looks = allWindowLooks();
+  const on = looks.findIndex((l) => sameWindowLook(l.look, cur));
+  $('#window-form').innerHTML = `
+    <h3>// looks</h3>
+    <label>presets</label><div class="ctl chips">${looks.map((l, i) => l.builtin
+      ? `<button class="chip lock ${i === on ? 'on' : ''}" data-wl="${i}" title="built-in look">${esc(l.name)}</button>`
+      : `<span class="saved"><button class="chip ${i === on ? 'on' : ''}" data-wl="${i}">${esc(l.name)}</button><button class="chip x" data-wl-del="${i - WINDOW_LOOKS.length}" title="delete look">×</button></span>`).join('')}</div>
+    <label>save as look</label><div class="ctl"><input type="text" id="wl-name" maxlength="40" placeholder="name this look"><button class="chip" data-wl-save>save</button></div>
+    <label></label><div class="ctl muted">a look is the CRT effect and the corner roundness. saved themes remember the CRT effect too.</div>
+    <h3>// crt effect</h3>
+    ${checkRow('CRT effect', 'scanlines')}
+    ${fmtRow('scanline strength', 'crt.strength', 0, 0.6, 0.01, 'pct')}
+    ${fmtRow('scanline spacing', 'crt.spacing', 2, 8, 1, 'px')}
+    ${fmtRow('dark corners', 'crt.vignette', 0, 1, 0.01, 'pct')}
+    ${fmtRow('screen flicker', 'crt.flicker', 0, 1, 0.01, 'pct')}
+    ${fmtRow('grain', 'crt.grain', 0, 1, 0.01, 'pct')}
+    <h3>// frames</h3>
+    ${fmtRow('corner roundness', 'window.radius', 0, 20, 1, 'px')}
+    <h3>// window</h3>
+    ${checkRow('always on top', 'window.onTop')}
+    ${fmtRow('window opacity', 'window.opacity', 0.3, 1, 0.01, 'pct')}
+    <h3>// reset</h3>
+    <label>defaults</label><div class="ctl"><button class="chip" id="window-reset">reset this tab</button></div>
+  `;
+}
+async function applyWindowLook(l) {
+  S = await api.settings.set({ scanlines: l.look.scanlines, crt: { ...DEFAULTS.crt, ...l.look.crt }, window: { radius: l.look.radius } });
+  applySettings(); renderWindowForm(); toast(`window look: ${l.name}`);
+}
+$('#window-form').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.wl !== undefined) { const l = allWindowLooks()[+b.dataset.wl]; if (l) applyWindowLook(l); }
+  else if (b.dataset.wlDel !== undefined) {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'delete?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = '×'; } }, 3000); return; }
+    const list = [...(S.windowPresets || [])]; const [gone] = list.splice(+b.dataset.wlDel, 1);
+    S = await api.settings.set({ windowPresets: list }); renderWindowForm(); toast(`deleted look "${gone.name}"`);
+  }
+  else if (b.dataset.wlSave !== undefined) saveWindowLook();
+});
+$('#window-form').addEventListener('keydown', (e) => { if (e.target.id === 'wl-name' && e.key === 'Enter') saveWindowLook(); });
+async function saveWindowLook() {
+  const inp = $('#wl-name'), name = inp.value.trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!name) { inp.focus(); toast('type a name first'); return; }
+  if (WINDOW_LOOKS.some((l) => l.name.toLowerCase() === name.toLowerCase())) { inp.focus(); toast(`"${name}" is a built-in look; pick another name`); return; }
+  const list = [...(S.windowPresets || [])];
+  const at = list.findIndex((l) => l.name.toLowerCase() === name.toLowerCase());
+  const entry = { name, look: windowLook() };
+  if (at >= 0) list[at] = entry; else list.push(entry); // same name = update it
+  S = await api.settings.set({ windowPresets: list }); renderWindowForm(); toast(`saved window look "${name}"`);
+}
+
 function renderVizForm() {
   $('#viz-form').innerHTML = `
     ${customPaletteRow('custom palette', 'viz.custom')}
@@ -896,7 +1082,6 @@ function renderThemeForm() {
     ${colorRow('dim text', 'theme.dim')}
     ${colorRow('borders', 'theme.border')}
     ${rangeRow('glow intensity', 'theme.glow', 0, 2, 0.05)}
-    ${checkRow('CRT scanlines', 'scanlines')}
   `;
 }
 
@@ -993,7 +1178,7 @@ function wireForm(root, rerender) {
       return;
     }
     let v = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
-    if (el.nextElementSibling?.classList.contains('val')) el.nextElementSibling.textContent = el.type === 'range' ? v : v;
+    if (el.nextElementSibling?.classList.contains('val')) el.nextElementSibling.textContent = el.dataset.fmt ? fmtVal(v, el.dataset.fmt) : v;
     setSetting(path, v);
   });
   root.addEventListener('click', async (e) => {
@@ -1006,7 +1191,7 @@ function wireForm(root, rerender) {
     }
     else if (b.dataset.ctheme !== undefined) {
       const t = S.customThemes[+b.dataset.ctheme]; if (!t) return;
-      S = await api.settings.set({ theme: { ...S.theme, ...t.theme }, scanlines: t.scanlines ?? S.scanlines, ...(t.vinyl ? { vinyl: normalizeVinyl(t.vinyl) } : {}), ...(t.overlay ? { overlay: normalizeLook(t.overlay.look) } : {}) });
+      S = await api.settings.set({ theme: { ...S.theme, ...t.theme }, scanlines: t.scanlines ?? S.scanlines, ...(t.crt ? { crt: t.crt } : {}), ...(t.vinyl ? { vinyl: normalizeVinyl(t.vinyl) } : {}), ...(t.overlay ? { overlay: normalizeLook(t.overlay.look) } : {}) });
       applySettings(); rerender(); toast(`theme: ${t.name}`);
     }
     else if (b.dataset.cthemeDel !== undefined) {
@@ -1036,8 +1221,12 @@ function wireForm(root, rerender) {
     else if (b.dataset.ovApply) applyOverlayPreset(b.dataset.ovApply, +b.dataset.i);
     else if (b.dataset.ovDel) deleteOverlayPreset(b.dataset.ovDel, +b.dataset.i);
     else if (b.id === 'open-setup') showSetup();
+    else if (b.id === 'window-reset') {
+      S = await api.settings.set({ scanlines: DEFAULTS.scanlines, crt: DEFAULTS.crt, window: DEFAULTS.window });
+      applySettings(); rerender(); toast('window & CRT back to default');
+    }
     else if (b.id === 'reset-all') {
-      const keep = { overlay: { ...DEFAULTS.overlay, enabled: S.overlay.enabled, bounds: S.overlay.bounds, savedPositions: S.overlay.savedPositions, savedSizes: S.overlay.savedSizes }, volume: S.volume, vinylPresets: S.vinylPresets || [], customThemes: S.customThemes || [], overlayPresets: S.overlayPresets || [] };
+      const keep = { overlay: { ...DEFAULTS.overlay, enabled: S.overlay.enabled, bounds: S.overlay.bounds, savedPositions: S.overlay.savedPositions, savedSizes: S.overlay.savedSizes }, volume: S.volume, vinylPresets: S.vinylPresets || [], customThemes: S.customThemes || [], overlayPresets: S.overlayPresets || [], windowPresets: S.windowPresets || [] };
       S = await api.settings.set({ ...DEFAULTS, ...keep }, true); applySettings(); rerender(); toast('settings reset');
     }
     else if (b.id === 'ov-toggle') { overlayState = await api.overlay.set({ visible: !overlayState.visible }); renderOverlayForm(); }
@@ -1048,6 +1237,7 @@ function wireForm(root, rerender) {
 wireForm($('#settings-form'), renderSettingsForm);
 wireForm($('#theme-form'), renderSettingsForm);
 wireForm($('#viz-form'), renderSettingsForm);
+wireForm($('#window-form'), renderSettingsForm);
 wireForm($('#overlay-form'), renderOverlayForm);
 $('#overlay-form').addEventListener('keydown', (e) => {
   if (e.target.id === 'look-name' && e.key === 'Enter') return saveLook();
@@ -1151,7 +1341,7 @@ async function saveCustomTheme() {
   const overlay = lp === 'none' ? null
     : lp === 'current' ? { name: (S.overlayPresets || []).find((p) => lookIs(p.look))?.name || 'bar look', look: currentLook() }
     : structuredClone(S.overlayPresets[+lp.slice(1)]);
-  const entry = { name, theme: { ...Object.fromEntries(THEME_KEYS.map((k) => [k, S.theme[k]])), glow: S.theme.glow }, scanlines: S.scanlines, vinyl, overlay };
+  const entry = { name, theme: { ...Object.fromEntries(THEME_KEYS.map((k) => [k, S.theme[k]])), glow: S.theme.glow }, scanlines: S.scanlines, crt: { ...S.crt }, vinyl, overlay };
   const list = [...(S.customThemes || [])];
   const at = list.findIndex((t) => t.name.toLowerCase() === name.toLowerCase());
   if (at >= 0) list[at] = entry; else list.push(entry); // same name = update it

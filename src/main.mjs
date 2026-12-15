@@ -6,7 +6,7 @@ import { Platform } from 'youtubei.js';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { getYT, search, suggestions, upNext, findYtDlp, resetYtDlp } from './yt.mjs';
+import { getYT, search, suggestions, upNext, playlist, findYtDlp, resetYtDlp } from './yt.mjs';
 import { startProxy, prefetchInfo, lastErrors, flushDiskCache } from './proxy.mjs';
 import { getLyrics } from './lyrics.mjs';
 import { DEFAULT_VINYL, normalizeVinyl } from './renderer/vinyl.js';
@@ -36,11 +36,16 @@ const DEFAULTS = {
   title: 'CMP',
   subtitle: "COY'S MUSIC PLAYER",
   theme: { bg: '#07101a', fg: '#d6eef8', accent: '#8be9ff', dim: '#5b7d90', border: '#9fdcf0', glow: 0.8 },
-  scanlines: true,
+  scanlines: true,                      // CRT effect on/off
+  // CRT look (SETTINGS -> window). The defaults are the original look.
+  crt: { strength: 0.16, spacing: 3, vignette: 0, flicker: 0, grain: 0 },
+  // the player window itself (SETTINGS -> window)
+  window: { onTop: false, opacity: 1, radius: 8 },
   vinyl: normalizeVinyl(DEFAULT_VINYL), // the record's look (VINYL tab)
   vinylPresets: [],                     // user-saved vinyl styles
   customThemes: [],                     // user-saved themes: { name, theme, scanlines, vinyl|null, overlay|null }
-  overlayPresets: [],                   // saved looks for the on-screen bar: { name, look }
+  overlayPresets: [],
+  windowPresets: [],                    // saved WINDOW looks: { name, look: { scanlines, crt, radius } }                   // saved looks for the on-screen bar: { name, look }
   viz: { style: 'mirror-bars', palette: 'rainbow', custom: ['#29d3ff', '#a55bff', '#ff4fd8', '#ffb443'] },
   homeViz: true,
   volume: 0.7,
@@ -81,6 +86,7 @@ function loadSettings() {
   // so the first song after a restart doesn't blast.
   if (!(settings.volume >= 0)) settings.volume = DEFAULTS.volume;
   else if (settings.volume > 1.5) settings.volume = 1;
+  if (settings.window) delete settings.window.zoom; // removed setting
   // v1 overlays were 560x104 single-row bars: shrink to the compact stacked
   // layout once, keeping the bar anchored at its bottom-right corner.
   // v1 had a small `disc` section (pattern, dot colour, spin on/off). Carry
@@ -132,6 +138,18 @@ let proxyPort = 0;
 let proxyServer = null;
 let quitting = false;
 
+// Window settings that only the main process can apply.
+const clampN = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
+function applyWindow() {
+  if (!mainWin || mainWin.isDestroyed()) return;
+  const w = settings.window || DEFAULTS.window;
+  mainWin.setAlwaysOnTop(!!w.onTop);
+  mainWin.setOpacity(clampN(w.opacity, 0.3, 1, 1));
+  // Always 100%: an "interface size" (zoom) setting broke the layout and was
+  // removed. Chromium remembers zoom by itself, so undo any left over.
+  mainWin.webContents.setZoomFactor(1);
+}
+
 function createMain() {
   mainWin = new BrowserWindow({
     width: 1280, height: 760, minWidth: 980, minHeight: 640,
@@ -144,7 +162,8 @@ function createMain() {
     },
   });
   mainWin.loadFile(R('index.html'));
-  mainWin.once('ready-to-show', () => mainWin.show());
+  mainWin.once('ready-to-show', () => { applyWindow(); mainWin.show(); });
+  mainWin.webContents.on('did-finish-load', applyWindow);
   mainWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   mainWin.on('maximize', () => mainWin.webContents.send('win:state', { max: true }));
   mainWin.on('unmaximize', () => mainWin.webContents.send('win:state', { max: false }));
@@ -239,6 +258,7 @@ function wireIPC() {
   ipcMain.handle('settings:set', (_e, patch, replace = false) => {
     settings = replace ? merge(DEFAULTS, patch) : merge(settings, patch);
     saveSettings();
+    if (replace || patch?.window) applyWindow();
     overlayWin?.webContents.send('settings', settings);
     return settings;
   });
@@ -249,6 +269,7 @@ function wireIPC() {
   ipcMain.handle('yt:search', (_e, q, filter) => search(q, filter));
   ipcMain.handle('yt:suggest', (_e, q) => suggestions(q));
   ipcMain.handle('yt:upnext', (_e, id) => upNext(id));
+  ipcMain.handle('yt:playlist', (_e, id) => playlist(id));
   ipcMain.handle('yt:prepare', (_e, id, prio) => prefetchInfo(id, prio));
   ipcMain.handle('lyrics:get', (_e, song) => getLyrics(song));
   ipcMain.handle('yt:last-error', (_e, id) => lastErrors.get(id) || null);
